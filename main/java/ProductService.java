@@ -11,16 +11,16 @@ import java.util.logging.Logger;
 public class ProductService {
     static final Logger LOGGER = Logger.getLogger(ProductService.class.getName());
     private static final long TIMEOUT_SECONDS = 5; // Timeout per API call
-    private static final ExecutorService EXECUTOR_SERVICE =
-            Executors.newFixedThreadPool(10);  // Thread pool for async tasks
+    private final ExecutorService executorService;
 
     // Simulated API client
     private final Map<String, ProductApiClient> apiClients;
 
-    public ProductService() {
+    public ProductService(ExecutorService executorService) {
+        this.executorService = executorService;
         this.apiClients = new HashMap<>();
-        apiClients.put("priceApi", new ProductApiClient("priceApi"));
-        apiClients.put("stockApi", new ProductApiClient("stockApi"));
+        apiClients.put("priceApi", new ProductApiClient("priceApi", executorService));
+        apiClients.put("stockApi", new ProductApiClient("stockApi", executorService));
     }
 
     // Product data structure
@@ -53,9 +53,11 @@ public class ProductService {
     private static class ProductApiClient {
         private final String apiName;
         private final Random random = new Random();
+        private final ExecutorService executorService;
 
-        public ProductApiClient(String apiName) {
+        public ProductApiClient(String apiName, ExecutorService executorService) {
             this.apiName = apiName;
+            this.executorService = executorService;
         }
 
         public CompletableFuture<Double> fetchPrice(String productId) {
@@ -65,7 +67,7 @@ public class ProductService {
                     throw new RuntimeException(apiName + " API failure for " + productId);
                 }
                 return 100.0 + random.nextDouble() * 50; // Mock price
-            }, EXECUTOR_SERVICE);
+            }, executorService);
         }
 
         public CompletableFuture<Integer> fetchStock(String productId) {
@@ -75,7 +77,7 @@ public class ProductService {
                     throw new RuntimeException(apiName + " API failure for " + productId);
                 }
                 return random.nextInt(100); // Mock stock
-            }, EXECUTOR_SERVICE);
+            }, executorService);
         }
 
         private void simulateNetworkDelay() {
@@ -114,7 +116,7 @@ public class ProductService {
                     product.setPrice(priceFuture.join());
                     product.setStock(stockFuture.join());
                     return product;
-                }, EXECUTOR_SERVICE)
+                }, executorService)
                 .whenComplete((result, throwable) -> {
                     if (throwable != null) {
                         LOGGER.log(Level.SEVERE, "Failed to fetch product details failed for " + productId, throwable);
@@ -122,19 +124,5 @@ public class ProductService {
                         LOGGER.info("Successfully fetched product " + result);
                     }
                 });
-    }
-
-    // Shutdown hook to clean up resources
-    public void shutdown() {
-        EXECUTOR_SERVICE.shutdown();
-        try {
-            if (!EXECUTOR_SERVICE.awaitTermination(5, TimeUnit.SECONDS)) {
-                EXECUTOR_SERVICE.shutdownNow();
-            }
-        } catch (InterruptedException e) {
-            EXECUTOR_SERVICE.shutdownNow();
-            Thread.currentThread().interrupt();
-            LOGGER.log(Level.SEVERE, "Executor shutdown interrupted", e);
-        }
     }
 }

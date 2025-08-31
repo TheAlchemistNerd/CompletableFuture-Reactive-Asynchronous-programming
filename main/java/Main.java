@@ -1,36 +1,33 @@
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class Main {
     public static void main(String[] args) {
-
-        /*
-        ProductService service = new ProductService();
         String productId = "PROD123";
 
-        service.fetchProductDetails(productId)
-                .thenAccept(product -> System.out.println("Result: " + product))
-                .exceptionally(throwable -> {
-                    System.out.println("Error: " + throwable.getMessage());
-                    return null;
-                });
+        // Use try-with-resources to manage the ExecutorService lifecycle
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            // --- CompletableFuture Example ---
+            System.out.println("--- Running CompletableFuture Example with Virtual Threads ---");
+            ProductService service = new ProductService(executor);
+            service.fetchProductDetails(productId)
+                    .thenAccept(product -> System.out.println("CompletableFuture Result: " + product))
+                    .exceptionally(throwable -> {
+                        System.out.println("CompletableFuture Error: " + throwable.getMessage());
+                        return null;
+                    }).join(); // Block here for the example to complete before moving on
 
-        // Allow sometime for async execution
-        try {
-            Thread.sleep(6000); // wait for 6 seconds
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+            System.out.println(); // Spacer
 
-        service.shutdown(); // Clean up resources
-        */
+            // --- Reactive Example ---
+            System.out.println("--- Running Reactive Example ---");
+            ReactiveProductService reactiveService = new ReactiveProductService(executor);
+            reactiveService.fetchProductDetailsReactively(productId)
+                    .doOnSuccess(product -> System.out.println("Reactive Result: " + product))
+                    .block(); // Block here for the example to complete
 
-        ReactiveProductService reactiveService = new ReactiveProductService();
-        reactiveService.fetchProductDetailsReactively("PROD123")
-                .subscribe(product -> System.out.println("Reactive Result: " + product));
+        } // Executor is automatically shut down here
 
-        try {
-            Thread.sleep(6000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        reactiveService.shutdown();
+        System.out.println("\nExecutor service shut down. Application finished.");
     }
 }
