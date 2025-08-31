@@ -47,6 +47,31 @@ The application consists of three main classes:
 
 You can switch between the `CompletableFuture` and the reactive implementation by commenting/uncommenting the relevant sections in `Main.java`.
 
+## A Note on `.join()` and `.block()`: Demonstration vs. Real-World Applications
+
+In the `Main.java` class, we use `.join()` and `.block()` to wait for the asynchronous operations to complete. This is a deliberate choice to make the example runnable as a simple command-line application. If we didn't block the main thread, the JVM would exit before the asynchronous tasks could finish, and we wouldn't see the output.
+
+However, **this is not how you would write code in a real-world, high-throughput application** (like a web service).
+
+In a production environment, blocking the main request thread would defeat the purpose of asynchronous programming. The goal is to free up the request thread to handle other incoming requests while the long-running task executes on a separate thread pool.
+
+### Real-World Example (e.g., in a Spring Boot WebFlux Controller)
+
+In a reactive web framework, you would return the `Mono` or `CompletableFuture` directly. The framework would then handle the subscription and response writing under the hood, without blocking.
+
+```java
+// In a Spring Boot Controller
+@GetMapping("/product/{id}")
+public Mono<Product> getProductDetails(@PathVariable String id) {
+    // The method returns immediately with a Mono.
+    // The framework subscribes to it and sends the HTTP response when the data is ready.
+    // The request thread is not blocked.
+    return reactiveProductService.fetchProductDetailsReactively(id);
+}
+```
+
+In summary, the use of `.join()` and `.block()` in this project is a practical necessity for demonstration. In a real application, you would embrace the fully non-blocking model by propagating the asynchronous types (`CompletableFuture`, `Mono`) up the call stack.
+
 ## Mitigating Deadlock Risk
 
 While this example doesn't create a classic deadlock scenario (two threads waiting for each other), it addresses related concurrency issues that can lead to system instability:
